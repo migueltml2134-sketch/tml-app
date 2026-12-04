@@ -136,7 +136,7 @@
   .liq-viaje .tipo{flex:none;font-size:11.5px;padding:2px 8px;border-radius:10px;background:#E6F0EE;color:#3B6B62} .liq-viaje .tipo.rep{background:#FDEBD3;color:#9A6418}
   .seccion-liq{font-size:12px;color:var(--gris);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 2px}
 </style>
-<script>(function(){var V='20261203175647';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){location.replace(location.pathname+'?v='+v)}}).catch(function(){})})();</script>
+<script>(function(){var V='20261203190131';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){location.replace(location.pathname+'?v='+v)}}).catch(function(){})})();</script>
 </head>
 <body>
 <header><div><h1 id="h-nombre">REGISTRO</h1><small id="h-sub">Inicia sesión</small></div><div><button class="mini hidden" id="b-cambiar">TML / Personal</button> <button class="mini hidden" id="b-miclave">Contraseñas</button> <button class="mini hidden" id="b-salir">Salir</button></div></header>
@@ -355,7 +355,8 @@
       <div class="archivos" id="m-lista"></div>
       <button class="agregar" id="m-agregar" type="button">+ Agregar comprobante (se leen solos el monto, la fecha y la referencia)</button><input type="file" id="m-arch" accept="image/*,application/pdf" multiple class="hidden">
       <div class="nota" id="m-leido"></div>
-      <label for="m-ref">Número de referencia (de la transferencia)</label><input id="m-ref" inputmode="text" autocomplete="off" placeholder="Se llena solo al subir el comprobante">
+      <label for="m-pago">Forma de pago</label><select id="m-pago"><option>Transferencia</option><option>Retiro sin tarjeta</option><option>Efectivo</option><option>Depósito</option></select>
+      <label for="m-ref" id="m-ref-et">Número de referencia (de la transferencia)</label><input id="m-ref" inputmode="text" autocomplete="off" placeholder="Se llena solo al subir el comprobante">
       <button class="prim" id="b-man">Registrar maniobra</button><div class="error" id="e-man"></div>
     </div>
     <div id="t-gasto" class="card cont hidden">
@@ -383,8 +384,10 @@
       <label for="n-op">Operador</label><select id="n-op"></select>
       <label for="n-concepto">Concepto</label><select id="n-concepto"><option>Anticipo</option><option>Comisión</option><option>Maniobra</option><option>Otro</option></select>
       <label for="n-viaje">Viaje (opcional)</label><select id="n-viaje"></select>
-      <label for="n-ref">Referencia numérica</label><input id="n-ref" inputmode="numeric">
-      <label for="n-pago">Forma de pago</label><select id="n-pago"><option>Transferencia</option><option>Efectivo</option><option>Depósito</option></select>
+      <label for="n-pago">Forma de pago</label><select id="n-pago"><option>Transferencia</option><option>Retiro sin tarjeta</option><option>Efectivo</option><option>Depósito</option></select>
+      <label for="n-ref" id="n-ref-et">Referencia numérica</label><input id="n-ref" inputmode="numeric">
+      <label class="check"><input type="checkbox" id="n-esman"> También registrarlo como <b>maniobra pagada por el operador</b> (mismo monto, fecha y viaje)</label>
+      <div class="nota hidden" id="n-esman-nota">Se anota el anticipo y además la maniobra del viaje como pagada por él, sin factura: en la liquidación se le descuenta como anticipo y se le reconoce como maniobra. Elige el viaje.</div>
       <button class="prim" id="b-ant">Registrar anticipo</button><div class="error" id="e-ant"></div>
     </div>
     <div id="t-fact" class="card cont hidden">
@@ -988,12 +991,18 @@ function refrescarViajes() {
   [['g-viaje', '— Sin viaje —'], ['x-viaje', '— Sin viaje —'], ['n-viaje', '— Sin viaje —']].forEach(([id, vacio]) => { const v = $(id).value; opciones(id, vj, vacio); if (v) $(id).value = v; });
   const vm = $('m-viaje').value; viajesManiobra(); if (vm) $('m-viaje').value = vm;
 }
-/** Viajes de ese operador cuya fecha queda a 3 días o menos de la fecha de la maniobra. */
+/** Viajes de ese operador: los que quedan a 3 días o menos de la fecha de la maniobra y, siempre, sus últimos 5 viajes (más recientes primero). */
 function viajesManiobra() {
   const op = $('m-op').value, f = $('m-fecha').value ? +new Date($('m-fecha').value + 'T12:00:00') : Date.now();
-  const cerca = (ADMIN.viajes || []).filter(v => (!op || v.op === op) && Math.abs(v.f - f) <= 3 * 864e5);
-  opciones('m-viaje', cerca, cerca.length ? '— Elige el viaje —' : '— No hay viajes de ' + (op || 'ese operador') + ' en esas fechas —');
+  const delOp = (ADMIN.viajes || []).filter(v => !op || v.op === op), vistos = {};
+  const lista = delOp.filter(v => Math.abs(v.f - f) <= 3 * 864e5).concat(delOp.slice(0, 5)).filter(v => !vistos[v.folio] && (vistos[v.folio] = 1)).sort((a, b) => b.f - a.f);
+  opciones('m-viaje', lista, lista.length ? '— Elige el viaje —' : '— No hay viajes de ' + (op || 'ese operador') + ' —');
 }
+/** Retiro sin tarjeta: el campo de referencia pasa a ser la clave del retiro. */
+function etiquetaRef(sel, et, normal) { $(et).textContent = $(sel).value === 'Retiro sin tarjeta' ? 'Clave del retiro sin tarjeta' : normal; }
+$('m-pago').addEventListener('change', () => etiquetaRef('m-pago', 'm-ref-et', 'Número de referencia (de la transferencia)'));
+$('n-pago').addEventListener('change', () => etiquetaRef('n-pago', 'n-ref-et', 'Referencia numérica'));
+$('n-esman').addEventListener('change', () => $('n-esman-nota').classList.toggle('hidden', !$('n-esman').checked));
 function catsGasto() { opciones('g-cat', valSeg('g-ded') === 'Sí' ? ADMIN.catsDed : ADMIN.catsNod); }
 $('g-ded').addEventListener('cambio', catsGasto);
 $('m-op').addEventListener('change', viajesManiobra); $('m-fecha').addEventListener('change', viajesManiobra);
@@ -1199,14 +1208,14 @@ async function enviarAdmin(boton, error, fn, datos, alTerminar) {
   $(boton).disabled = false;
 }
 $('b-man').onclick = () => enviarAdmin('b-man', 'e-man', 'registrarManiobra', {fecha: $('m-fecha').value, monto: $('m-monto').value, operador: $('m-op').value, viaje: $('m-viaje').value,
-  concepto: $('m-concepto').value, quien: valSeg('m-quien'), factura: valSeg('m-fact'), archivos: LISTAS.m, referencia: $('m-ref').value.trim(), rastreo: M_RASTREO, cuenta: M_CUENTA},
+  concepto: $('m-concepto').value, quien: valSeg('m-quien'), factura: valSeg('m-fact'), archivos: LISTAS.m, referencia: $('m-ref').value.trim(), rastreo: M_RASTREO, cuenta: M_CUENTA, pago: $('m-pago').value},
   () => { limpiar('m', 'm-lista'); ['m-monto', 'm-concepto', 'm-ref'].forEach(i => $(i).value = ''); $('m-leido').textContent = ''; M_RASTREO = ''; M_CUENTA = ''; });
 $('b-gasto').onclick = () => enviarAdmin('b-gasto', 'e-gasto', 'registrarGasto', {fecha: $('g-fecha').value, deducible: valSeg('g-ded') === 'Sí', categoria: $('g-cat').value,
   concepto: $('g-concepto').value, total: $('g-total').value, pago: $('g-pago').value, litros: $('g-litros').value, operador: $('g-op').value, viaje: $('g-viaje').value,
   notas: $('g-notas').value, archivos: LISTAS.g}, () => { limpiar('g', 'g-lista'); ['g-total', 'g-concepto', 'g-litros', 'g-notas'].forEach(i => $(i).value = ''); });
 $('b-ant').onclick = () => enviarAdmin('b-ant', 'e-ant', 'registrarAnticipo', {fecha: $('n-fecha').value, monto: $('n-monto').value, operador: $('n-op').value,
-  concepto: $('n-concepto').value, viaje: $('n-viaje').value, referencia: $('n-ref').value, rastreo: RASTREO, pago: $('n-pago').value, archivos: LISTAS.n},
-  () => { ['n-monto', 'n-ref'].forEach(i => $(i).value = ''); limpiar('n', 'n-lista'); $('n-leido').textContent = ''; RASTREO = ''; });
+  concepto: $('n-concepto').value, viaje: $('n-viaje').value, referencia: $('n-ref').value, rastreo: RASTREO, pago: $('n-pago').value, archivos: LISTAS.n, tambienManiobra: $('n-esman').checked},
+  () => { ['n-monto', 'n-ref'].forEach(i => $(i).value = ''); limpiar('n', 'n-lista'); $('n-leido').textContent = ''; RASTREO = ''; $('n-esman').checked = false; $('n-esman-nota').classList.add('hidden'); });
 $('x-arch').onchange = async e => {
   $('e-fact').textContent = ''; $('x-form').classList.add('hidden');
   try { FACT_ARCH = await tomar(e.target.files, 3); const xml = FACT_ARCH.find(a => /xml/.test(a.tipo) || /\.xml$/i.test(a.nombre)) || FACT_ARCH[0];
