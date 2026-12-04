@@ -136,7 +136,7 @@
   .liq-viaje .tipo{flex:none;font-size:11.5px;padding:2px 8px;border-radius:10px;background:#E6F0EE;color:#3B6B62} .liq-viaje .tipo.rep{background:#FDEBD3;color:#9A6418}
   .seccion-liq{font-size:12px;color:var(--gris);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 2px}
 </style>
-<script>(function(){var V='20261203205029';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){location.replace(location.pathname+'?v='+v)}}).catch(function(){})})();</script>
+<script>(function(){var V='20261203205710';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){location.replace(location.pathname+'?v='+v)}}).catch(function(){})})();</script>
 </head>
 <body>
 <header><div><h1 id="h-nombre">REGISTRO</h1><small id="h-sub">Inicia sesión</small></div><div><button class="mini hidden" id="b-cambiar">TML / Personal</button> <button class="mini hidden" id="b-miclave">Contraseñas</button> <button class="mini hidden" id="b-salir">Salir</button></div></header>
@@ -462,12 +462,19 @@ const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const dinero = n => '$' + Number(n || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const VISTAS = ['v-login', 'v-op', 'v-op-form', 'v-admin', 'v-elegir', 'v-personal', 'v-clave'];
-const ver = id => { VISTAS.forEach(v => $(v).classList.toggle('hidden', v !== id)); window.scrollTo(0, 0); };
+const ver = id => { VISTAS.forEach(v => $(v).classList.toggle('hidden', v !== id)); window.scrollTo(0, 0); guardarLugar(id); };
+/* Sesión y lugar guardados en este teléfono: si sales a otra app (p. ej. Calendar) y el navegador recarga la página, vuelves donde estabas sin volver a entrar.
+   Solo se guarda el token de la sesión (no la contraseña); dura lo mismo que la sesión del servidor (6 h) y se borra al salir. */
+const SES_K = 'tml_sesion', LUGAR_K = 'tml_lugar', SES_MS = 6 * 3600e3;
+function guardarLugar(vista) { try { if (!CRED || !CRED.token || vista === 'v-login') return; const l = JSON.parse(localStorage.getItem(LUGAR_K) || '{}');
+  if (vista) l.vista = vista; l.ptab = valSeg('p-tabs'); localStorage.setItem(LUGAR_K, JSON.stringify(l)); } catch (e) { } }
+function guardarSesion() { try { if (CRED && CRED.token) localStorage.setItem(SES_K, JSON.stringify({ usuario: CRED.usuario, token: CRED.token, t: Date.now() })); } catch (e) { } }
+function borrarSesion() { try { localStorage.removeItem(SES_K); localStorage.removeItem(LUGAR_K); } catch (e) { } }
 const aviso = t => { const a = $('aviso'); a.textContent = t; a.style.display = 'block'; clearTimeout(aviso.t); aviso.t = setTimeout(() => a.style.display = 'none', 3800); };
 const hoy = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const icono = (k, cls) => `<svg viewBox="0 0 24 24" class="${cls || ''}">${ICONO[k]}</svg>`;
 function llamar(fn, ...args) {
-  return llamar0(fn, ...args).catch(e => { if (/sesión terminó/.test(e) && fn !== 'entrar') { CRED = null; ver('v-login'); $('e-login').textContent = e; } throw e; });
+  return llamar0(fn, ...args).catch(e => { if (/sesión terminó/.test(e) && fn !== 'entrar') { CRED = null; borrarSesion(); ver('v-login'); $('e-login').textContent = e; } throw e; });
 }
 function llamar0(fn, ...args) {
   return fetch('https://script.google.com/macros/s/AKfycbyGBh8RPG6dGpo0-QEQ5II-lgxNXAtaBDjah9L8J64OSlze_Akn2TA_E-nvu8ewfmvsag/exec', {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn: fn, args: args})})
@@ -768,12 +775,28 @@ $('b-entrar').onclick = async () => {
   $('e-login').textContent = ''; $('b-entrar').disabled = true;
   try {
     CRED = {usuario: $('l-usuario').value.trim(), pin: $('l-pin').value.trim()};
-    const r = await llamar('entrar', CRED); CRED = {usuario: CRED.usuario, token: r.token}; $('l-pin').value = ''; $('b-salir').classList.remove('hidden'); $('b-miclave').classList.toggle('hidden', r.rol !== 'admin');
-    document.body.classList.toggle('admin', r.rol === 'admin'); document.body.classList.toggle('op', r.rol !== 'admin');
-    if (r.rol === 'admin') { pintarAdmin(r); if (r.personal) { $('b-cambiar').classList.remove('hidden'); $('b-cambiar').click(); } else ver('v-admin'); } else { pintarOp(r); ver('v-op'); }
+    const r = await llamar('entrar', CRED); CRED = {usuario: CRED.usuario, token: r.token}; $('l-pin').value = ''; guardarSesion(); alEntrar(r);
   } catch (e) { $('e-login').textContent = e; CRED = null; }
   $('b-entrar').disabled = false;
 };
+function alEntrar(r) {
+  $('b-salir').classList.remove('hidden'); $('b-miclave').classList.toggle('hidden', r.rol !== 'admin');
+  document.body.classList.toggle('admin', r.rol === 'admin'); document.body.classList.toggle('op', r.rol !== 'admin');
+  if (r.rol === 'admin') { pintarAdmin(r); if (r.personal) { $('b-cambiar').classList.remove('hidden'); $('b-cambiar').click(); } else ver('v-admin'); } else { pintarOp(r); ver('v-op'); }
+}
+/* Al abrir (o al recargarse sola al regresar de otra app): si hay una sesión reciente en este teléfono, se retoma y se vuelve al mismo lugar. */
+(async () => {
+  let s = null, l = {}; try { s = JSON.parse(localStorage.getItem(SES_K) || 'null'); l = JSON.parse(localStorage.getItem(LUGAR_K) || '{}'); } catch (e) { }
+  if (!s || !s.token || Date.now() - s.t > SES_MS) return;
+  $('h-sub').textContent = 'Retomando tu sesión…';
+  try {
+    CRED = {usuario: s.usuario, token: s.token}; const r = await llamar0('entrar', CRED); if (r.token) CRED.token = r.token; guardarSesion(); alEntrar(r);
+    if (l.vista === 'v-personal' && r.rol === 'admin' && r.personal) {
+      $('b-ir-per').click();
+      if (l.ptab && l.ptab !== 'gasto') { const b = $('p-tabs').querySelector('[data-v="' + l.ptab + '"]'); if (b) b.click(); }
+    } else if (l.vista === 'v-admin' && r.rol === 'admin') $('b-ir-tml').click();
+  } catch (e) { CRED = null; borrarSesion(); $('h-sub').textContent = 'Inicia sesión'; ver('v-login'); }
+})();
 $('f-login').addEventListener('submit', e => e.preventDefault());
 let VISTA_ANT = 'v-login';
 $('b-miclave').onclick = () => { const v = VISTAS.find(x => !$(x).classList.contains('hidden')); if (v && v !== 'v-clave') VISTA_ANT = v;
@@ -786,7 +809,7 @@ $('f-clave').addEventListener('submit', async e => { e.preventDefault(); $('e-cl
   try { const r = await llamar('ponerClave', CRED, {usuario: $('k-quien').value, actual: $('k-actual').value, nueva: $('k-nueva').value}); if (r.token) CRED.token = r.token; ['k-actual', 'k-nueva', 'k-nueva2'].forEach(i => $(i).value = ''); aviso(r.mensaje); ver(VISTA_ANT); }
   catch (er) { $('e-clave').textContent = er; }
   $('b-clave-ok').disabled = false; });
-$('b-salir').onclick = () => { if (CRED && CRED.token) llamar('salir', CRED).catch(() => {}); CRED = null; $('b-miclave').classList.add('hidden'); $('b-cambiar').classList.add('hidden'); document.body.classList.remove('admin', 'op'); $('l-pin').value = ''; $('h-nombre').textContent = 'REGISTRO'; $('h-sub').textContent = 'Inicia sesión'; $('b-salir').classList.add('hidden'); ver('v-login'); };
+$('b-salir').onclick = () => { if (CRED && CRED.token) llamar('salir', CRED).catch(() => {}); CRED = null; borrarSesion(); $('b-miclave').classList.add('hidden'); $('b-cambiar').classList.add('hidden'); document.body.classList.remove('admin', 'op'); $('l-pin').value = ''; $('h-nombre').textContent = 'REGISTRO'; $('h-sub').textContent = 'Inicia sesión'; $('b-salir').classList.add('hidden'); ver('v-login'); };
 
 
 /* ---------- Personal (solo la administradora principal) ---------- */
@@ -860,6 +883,7 @@ $('b-pem').onclick = () => enviarPer('b-pem', 'e-pem', 'registroCamion', {tipo: 
 $('b-ppr').onclick = () => enviarPer('b-ppr', 'e-ppr', 'prestamoConocido', {fecha: $('p-prfecha').value, monto: $('p-prmonto').value, persona: $('p-prpersona').value, quien: $('p-prquien').value, notas: $('p-prnotas').value, cuenta: $('p-prcuenta').value}, () => ['p-prmonto', 'p-prpersona', 'p-prnotas'].forEach(i => $(i).value = ''));
 async function enviarPer(btn, err, fn, d, despues) { $(err).textContent = ''; $(btn).disabled = true;
   try { const r = await llamar(fn, CRED, d); aviso(r.mensaje); if (despues) despues(); pintarPersonal(r.datos); } catch (e) { $(err).textContent = e; } $(btn).disabled = false; }
+$('p-tabs').addEventListener('cambio', () => guardarLugar());
 $('p-tabs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setTimeout(() => { const v = valSeg('p-tabs'); $('el-avisos').classList.add('hidden'); ['gasto', 'tarj', 'camion', 'prest', 'res'].forEach(k => $('p-' + k).classList.toggle('hidden', k !== v)); }, 0)));
 $('b-ir-per').onclick = async () => { ver('v-personal'); $('el-avisos').classList.remove('hidden'); $('h-nombre').textContent = 'PERSONAL'; $('h-sub').textContent = 'Cargando…'; try { pintarPersonal(await llamar('datosPersonal', CRED)); } catch (e) { aviso(e); } };
 $('b-ir-tml').onclick = () => { pintarAdmin(ADMIN); ver('v-admin'); };
