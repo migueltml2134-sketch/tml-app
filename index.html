@@ -136,7 +136,7 @@
   .liq-viaje .tipo{flex:none;font-size:11.5px;padding:2px 8px;border-radius:10px;background:#E6F0EE;color:#3B6B62} .liq-viaje .tipo.rep{background:#FDEBD3;color:#9A6418}
   .seccion-liq{font-size:12px;color:var(--gris);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 2px}
 </style>
-<script>(function(){var V='20261203190131';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){location.replace(location.pathname+'?v='+v)}}).catch(function(){})})();</script>
+<script>(function(){var V='20261203191300';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){location.replace(location.pathname+'?v='+v)}}).catch(function(){})})();</script>
 </head>
 <body>
 <header><div><h1 id="h-nombre">REGISTRO</h1><small id="h-sub">Inicia sesión</small></div><div><button class="mini hidden" id="b-cambiar">TML / Personal</button> <button class="mini hidden" id="b-miclave">Contraseñas</button> <button class="mini hidden" id="b-salir">Salir</button></div></header>
@@ -350,13 +350,13 @@
       <label for="m-op">Operador</label><select id="m-op"></select>
       <label for="m-viaje">Viaje</label><select id="m-viaje"></select>
       <label for="m-concepto">Concepto</label><input id="m-concepto" placeholder="Ej. Maniobra en Iztapalapa">
-      <label>¿Quién la pagó?</label><div class="seg" id="m-quien"><button data-v="Empresa" class="on">Empresa</button><button data-v="Operador">Operador (se le reembolsa)</button></div>
+      <label>¿Quién la pagó?</label><div class="seg" id="m-quien"><button data-v="Empresa" class="on">Empresa</button><button data-v="Operador">Pagada por operador</button></div>
       <label>¿Tiene factura?</label><div class="seg" id="m-fact"><button data-v="No" class="on">No</button><button data-v="Sí">Sí</button></div>
       <div class="archivos" id="m-lista"></div>
       <button class="agregar" id="m-agregar" type="button">+ Agregar comprobante (se leen solos el monto, la fecha y la referencia)</button><input type="file" id="m-arch" accept="image/*,application/pdf" multiple class="hidden">
       <div class="nota" id="m-leido"></div>
-      <label for="m-pago">Forma de pago</label><select id="m-pago"><option>Transferencia</option><option>Retiro sin tarjeta</option><option>Efectivo</option><option>Depósito</option></select>
-      <label for="m-ref" id="m-ref-et">Número de referencia (de la transferencia)</label><input id="m-ref" inputmode="text" autocomplete="off" placeholder="Se llena solo al subir el comprobante">
+      <label for="m-pago">Forma de pago</label><select id="m-pago"><option>Transferencia</option><option>Con un anticipo (sin referencia)</option><option>Retiro sin tarjeta</option><option>Efectivo</option><option>Depósito</option></select>
+      <label for="m-ref" id="m-ref-et">Número de referencia (opcional)</label><input id="m-ref" inputmode="text" autocomplete="off" placeholder="Si no hay, déjalo vacío">
       <button class="prim" id="b-man">Registrar maniobra</button><div class="error" id="e-man"></div>
     </div>
     <div id="t-gasto" class="card cont hidden">
@@ -1000,7 +1000,10 @@ function viajesManiobra() {
 }
 /** Retiro sin tarjeta: el campo de referencia pasa a ser la clave del retiro. */
 function etiquetaRef(sel, et, normal) { $(et).textContent = $(sel).value === 'Retiro sin tarjeta' ? 'Clave del retiro sin tarjeta' : normal; }
-$('m-pago').addEventListener('change', () => etiquetaRef('m-pago', 'm-ref-et', 'Número de referencia (de la transferencia)'));
+$('m-pago').addEventListener('change', () => etiquetaRef('m-pago', 'm-ref-et', 'Número de referencia (opcional)'));
+/* Pagada por operador: casi siempre sale de un anticipo que ya se le dio, sin transferencia propia. */
+$('m-quien').addEventListener('cambio', () => { if (valSeg('m-quien') === 'Operador' && $('m-pago').value === 'Transferencia') $('m-pago').value = 'Con un anticipo (sin referencia)';
+  if (valSeg('m-quien') === 'Empresa' && /anticipo/.test($('m-pago').value)) $('m-pago').value = 'Transferencia'; etiquetaRef('m-pago', 'm-ref-et', 'Número de referencia (opcional)'); });
 $('n-pago').addEventListener('change', () => etiquetaRef('n-pago', 'n-ref-et', 'Referencia numérica'));
 $('n-esman').addEventListener('change', () => $('n-esman-nota').classList.toggle('hidden', !$('n-esman').checked));
 function catsGasto() { opciones('g-cat', valSeg('g-ded') === 'Sí' ? ADMIN.catsDed : ADMIN.catsNod); }
