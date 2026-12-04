@@ -136,7 +136,7 @@
   .liq-viaje .tipo{flex:none;font-size:11.5px;padding:2px 8px;border-radius:10px;background:#E6F0EE;color:#3B6B62} .liq-viaje .tipo.rep{background:#FDEBD3;color:#9A6418}
   .seccion-liq{font-size:12px;color:var(--gris);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 2px}
 </style>
-<script>(function(){var V='20261203191300';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){location.replace(location.pathname+'?v='+v)}}).catch(function(){})})();</script>
+<script>(function(){var V='20261203204259';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){location.replace(location.pathname+'?v='+v)}}).catch(function(){})})();</script>
 </head>
 <body>
 <header><div><h1 id="h-nombre">REGISTRO</h1><small id="h-sub">Inicia sesión</small></div><div><button class="mini hidden" id="b-cambiar">TML / Personal</button> <button class="mini hidden" id="b-miclave">Contraseñas</button> <button class="mini hidden" id="b-salir">Salir</button></div></header>
@@ -213,13 +213,19 @@
     </div>
     <div class="hidden" id="p-tarj">
       <div class="card"><h3>Tarjetas y deudas</h3><div id="p-lista"></div></div>
-      <div class="card"><h3>Pago del mes de una tarjeta</h3>
-        <div class="fila2"><div><label for="p-mt">Tarjeta</label><select id="p-mt"></select></div><div><label for="p-mm">Mes</label><select id="p-mm"></select></div></div>
-        <div class="fila2"><div><label for="p-mapagar">Monto a pagar (corte)</label><input type="number" step="0.01" inputmode="decimal" id="p-mapagar"></div><div><label for="p-mmin">Pago mínimo</label><input type="number" step="0.01" inputmode="decimal" id="p-mmin"></div></div>
+      <div class="card"><h3>Lo que hay que pagar (estado de cuenta)</h3><div class="nota">Lo que te pide el banco este mes. Al guardarlo puedes ponerte un recordatorio en tu calendario.</div>
+        <div class="fila2"><div><label for="p-mt">Tarjeta</label><select id="p-mt"></select></div><div><label for="p-mm">Mes que se paga</label><select id="p-mm"></select></div></div>
+        <div class="fila2"><div><label for="p-mapagar">Monto a pagar</label><input type="number" step="0.01" inputmode="decimal" id="p-mapagar"></div><div><label for="p-mmin">Pago mínimo</label><input type="number" step="0.01" inputmode="decimal" id="p-mmin"></div></div>
         <label for="p-mlim">Fecha límite de pago</label><input type="date" id="p-mlim">
-        <div class="fila2"><div><label for="p-mpag">Cuánto se pagó</label><input type="number" step="0.01" inputmode="decimal" id="p-mpag"></div><div><label for="p-mfp">Fecha de pago</label><input type="date" id="p-mfp"></div></div>
-        <button class="prim" id="b-pmes" type="button">Guardar pago del mes</button><div class="error" id="e-pmes"></div>
-        <div id="p-pagosmes"></div></div>
+        <label class="check"><input type="checkbox" id="p-mcal" checked> Al guardar, abrir el recordatorio en Google Calendar</label>
+        <label for="p-gcuenta">Cuenta de Google para los recordatorios (opcional)</label><input type="email" id="p-gcuenta" placeholder="tucorreo@gmail.com" autocomplete="email">
+        <div class="nota">Se abre Google Calendar con el evento listo; revisa arriba a la derecha que esté tu cuenta personal y dale Guardar. No usa la cuenta de TML ni llega a sus dispositivos. El correo solo se guarda en este navegador.</div>
+        <button class="prim" id="b-pmes" type="button">Guardar lo que hay que pagar</button><div class="error" id="e-pmes"></div></div>
+      <div class="card"><h3>Pago que se hizo</h3><div class="nota">Lo que ya pagaste: baja la deuda de la tarjeta. Si haces varios pagos en el mes, regístralos uno por uno y se suman.</div>
+        <div class="fila2"><div><label for="p-pt">Tarjeta</label><select id="p-pt"></select></div><div><label for="p-pm">Mes que se paga</label><select id="p-pm"></select></div></div>
+        <div class="fila2"><div><label for="p-mpag">Monto pagado</label><input type="number" step="0.01" inputmode="decimal" id="p-mpag"></div><div><label for="p-mfp">Fecha en que se pagó</label><input type="date" id="p-mfp"></div></div>
+        <button class="prim" id="b-ppago" type="button">Guardar pago</button><div class="error" id="e-ppago"></div></div>
+      <div class="card"><h3>Pagos de tarjetas del mes</h3><div id="p-pagosmes"></div></div>
       <div class="card"><h3>Otro movimiento (pago o cargo suelto)</h3>
         <div class="fila2"><div><label for="p-tnombre">Tarjeta o deuda</label><select id="p-tnombre"></select></div><div><label for="p-tmov">Movimiento</label><select id="p-tmov"><option>Pago</option><option>Cargo</option></select></div></div>
         <div class="fila2"><div><label for="p-tfecha">Fecha</label><input type="date" id="p-tfecha"></div><div><label for="p-tmonto">Monto</label><input type="number" step="0.01" inputmode="decimal" id="p-tmonto"></div></div>
@@ -787,10 +793,10 @@ let PER = null;
 function pintarPersonal(p) {
   PER = p; $('h-nombre').textContent = 'PERSONAL'; $('h-sub').textContent = 'Gastos, tarjetas y deudas';
   const tarjetas = p.deudas.filter(d => /Tarjeta/.test(d.tipo)).map(d => d.nombre);
-  opciones('p-cat', p.categorias); opciones('p-forma', p.formas); opciones('p-tnombre', p.deudas.map(d => d.nombre)); opciones('p-mt', tarjetas); opciones('p-mm', p.meses);
+  opciones('p-cat', p.categorias); opciones('p-forma', p.formas); opciones('p-tnombre', p.deudas.map(d => d.nombre)); opciones('p-mt', tarjetas); opciones('p-mm', p.meses); opciones('p-pt', tarjetas); opciones('p-pm', p.meses);
   [['p-emquien', p.personas], ['p-prquien', p.personas], ['p-prcuenta', p.cuentas]].forEach(([i, l]) => { const v = $(i).value; opciones(i, l || []); if (v) $(i).value = v; });
   $('p-tab-em').textContent = p.acreedor; $('p-em-tit').textContent = 'Deuda con ' + p.acreedor;
-  $('p-mm').value = p.mesActual; ['p-fecha', 'p-tfecha'].forEach(i => { if (!$(i).value) $(i).value = hoy(); });
+  $('p-mm').value = p.mesActual; $('p-pm').value = p.mesActual; ['p-fecha', 'p-tfecha', 'p-mfp'].forEach(i => { if (!$(i).value) $(i).value = hoy(); });
   const l = $('p-lista'); l.innerHTML = '';
   if (!p.deudas.length) l.innerHTML = '<div class="liq-vacio">Agrega tus tarjetas abajo</div>';
   const delMes = {}; p.pagosMes.forEach(x => delMes[x.tarjeta] = x);
@@ -800,7 +806,14 @@ function pintarPersonal(p) {
     enc.appendChild(itemLiq(d.nombre, (m && m.limite ? 'Fecha límite ' + m.limite + ' · ' : '') + (m && m.minimo && m.aPagar > m.minimo + 0.5 ? 'mínimo del banco ' + dinero(m.minimo) + ' · ' : '') + 'debe ' + dinero(d.saldo),
       !m ? '—' : m.pagado >= (m.aPagar || m.minimo) - 0.5 ? '✅ Pagado' : dinero(m.aPagar || m.minimo))); });
   filaLiq(enc, 'Deuda total (tarjetas y préstamo)', dinero(p.deuda), 'neto'); l.appendChild(enc);
-  $('p-pagosmes').innerHTML = '';
+  const pm = $('p-pagosmes'); pm.innerHTML = '';   // lo de este mes: a pagar, mínimo, límite, pagado y cuándo, con su recordatorio
+  if (!p.pagosMes.length) pm.innerHTML = '<div class="liq-vacio">Todavía no hay pagos de ' + p.mesActual + '</div>';
+  p.pagosMes.forEach(x => { const falta = Math.max(0, (x.aPagar || x.minimo) - x.pagado);
+    const it = itemLiq(x.tarjeta, (x.aPagar ? 'A pagar ' + dinero(x.aPagar) : '') + (x.minimo ? ' · mínimo ' + dinero(x.minimo) : '') + (x.limite ? ' · límite ' + x.limite : '') +
+      (x.pagado ? ' · pagado ' + dinero(x.pagado) + (x.fechaPago ? ' el ' + x.fechaPago : '') : ''), falta < 0.5 && x.pagado ? '✅ Pagado' : 'Falta ' + dinero(falta));
+    if (x.limiteISO && falta >= 0.5) { const acc = document.createElement('div'); acc.className = 'acciones'; const b = document.createElement('button'); b.type = 'button'; b.className = 'corregir';
+      b.textContent = '📅 Recordatorio'; b.onclick = () => abrirRecordatorio(x.tarjeta, p.mesActual, x.aPagar, x.minimo, x.limiteISO); acc.appendChild(b); it.appendChild(acc); }
+    pm.appendChild(it); });
   const r = $('p-resumen'); r.innerHTML = '';
   const b1 = bloqueLiq('Gastos personales');
   p.gastosMeses.filter(x => x[1] > 0 || x[0] === p.mesActual).forEach(x => filaLiq(b1, x[0] + (x[0] === p.mesActual ? ' (en curso)' : ''), dinero(x[1])));
@@ -851,7 +864,23 @@ $('b-ir-per').onclick = async () => { ver('v-personal'); $('el-avisos').classLis
 $('b-ir-tml').onclick = () => { pintarAdmin(ADMIN); ver('v-admin'); };
 $('b-cambiar').onclick = () => { $('h-nombre').textContent = 'HOLA, ' + String(CRED && CRED.usuario || '').toUpperCase(); $('h-sub').textContent = '¿Qué quieres ver?'; ver('v-elegir'); };
 $('b-pgasto').onclick = () => enviarPer('b-pgasto', 'e-pgasto', 'guardarGastoPersonal', {fecha: $('p-fecha').value, monto: $('p-monto').value, categoria: $('p-cat').value, forma: $('p-forma').value, concepto: $('p-concepto').value, notas: $('p-notas').value}, () => ['p-monto', 'p-concepto', 'p-notas'].forEach(i => $(i).value = ''));
-$('b-pmes').onclick = () => enviarPer('b-pmes', 'e-pmes', 'pagoMesTarjeta', {tarjeta: $('p-mt').value, mes: $('p-mm').value, aPagar: $('p-mapagar').value, minimo: $('p-mmin').value, limite: $('p-mlim').value, pagado: $('p-mpag').value, fechaPago: $('p-mfp').value}, () => ['p-mapagar', 'p-mmin', 'p-mlim', 'p-mpag', 'p-mfp'].forEach(i => $(i).value = ''));
+/* Recordatorio de pago en Google Calendar: se abre con el evento listo en la cuenta de Google que elijas (no la de TML). Nada pasa por el servidor. */
+const CUENTA_CAL = 'tml_cuenta_calendario';
+try { const c = localStorage.getItem(CUENTA_CAL); if (c) $('p-gcuenta').value = c; } catch (e) { }
+$('p-gcuenta').addEventListener('change', () => { try { localStorage.setItem(CUENTA_CAL, $('p-gcuenta').value.trim()); } catch (e) { } });
+function abrirRecordatorio(tarjeta, mes, aPagar, minimo, limiteISO) {
+  const d = String(limiteISO).replace(/-/g, ''), sig = new Date(limiteISO + 'T12:00:00'); sig.setDate(sig.getDate() + 1);
+  const d2 = sig.getFullYear() + String(sig.getMonth() + 1).padStart(2, '0') + String(sig.getDate()).padStart(2, '0');
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: 'Pagar tarjeta ' + tarjeta + ' (' + mes + ')', dates: d + '/' + d2,
+    details: 'Monto a pagar: ' + dinero(aPagar || 0) + (minimo ? '\nPago mínimo: ' + dinero(minimo) : '') + '\nFecha límite: ' + limiteISO.split('-').reverse().join('/') });
+  const cuenta = $('p-gcuenta').value.trim(); if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cuenta)) q.set('authuser', cuenta);
+  window.open('https://calendar.google.com/calendar/render?' + q.toString(), '_blank', 'noopener');
+}
+$('b-pmes').onclick = () => { const datos = {tarjeta: $('p-mt').value, mes: $('p-mm').value, aPagar: $('p-mapagar').value, minimo: $('p-mmin').value, limite: $('p-mlim').value};
+  const cal = $('p-mcal').checked && datos.limite ? [datos.tarjeta, datos.mes, Number(datos.aPagar) || 0, Number(datos.minimo) || 0, datos.limite] : null;
+  if (cal) abrirRecordatorio.apply(null, cal);   // se abre antes de la respuesta para que el navegador no la bloquee
+  enviarPer('b-pmes', 'e-pmes', 'pagoMesTarjeta', datos, () => ['p-mapagar', 'p-mmin', 'p-mlim'].forEach(i => $(i).value = '')); };
+$('b-ppago').onclick = () => enviarPer('b-ppago', 'e-ppago', 'pagoMesTarjeta', {tarjeta: $('p-pt').value, mes: $('p-pm').value, abono: $('p-mpag').value, fechaPago: $('p-mfp').value}, () => $('p-mpag').value = '');
 $('b-pmov').onclick = () => enviarPer('b-pmov', 'e-pmov', 'movimientoDeuda', {nombre: $('p-tnombre').value, mov: $('p-tmov').value, fecha: $('p-tfecha').value, monto: $('p-tmonto').value, concepto: $('p-tconcepto').value}, () => ['p-tmonto', 'p-tconcepto'].forEach(i => $(i).value = ''));
 $('b-pnueva').onclick = () => enviarPer('b-pnueva', 'e-pnueva', 'nuevaDeuda', {nombre: $('p-nnombre').value, tipo: $('p-ntipo').value, limite: $('p-nlim').value, saldo: $('p-nsaldo').value, corte: $('p-ncorte').value, pago: $('p-npago').value}, () => ['p-nnombre', 'p-nlim', 'p-nsaldo', 'p-ncorte', 'p-npago'].forEach(i => $(i).value = ''));
 
@@ -1146,6 +1175,12 @@ function pintarLiq(L, generada) {
   const m = bloqueLiq('3. Maniobras pagadas por operador (' + L.maniobras.length + ')');
   const conCorregir = (tipo, fn) => x => { const d = fn(x); if (editar && x.ref) botonCorregir(d, L, x, tipo); return d; };
   listaLiq(m, L.maniobras, conCorregir('gasto', x => itemLiq(x.n + '. ' + x.concepto, x.fecha + (x.viaje ? ' · viaje ' + x.viaje : ''), dinero(x.monto))), t.maniobras, 'Total'); box.appendChild(m);
+  const CV = L.costosViaje, PV = CV ? CV.porViaje : [], sumPV = k => PV.reduce((s, o) => s + (o[k] || 0), 0);
+  if (PV.length) {   // maniobra completa de cada viaje: lo que pagamos nosotros + lo que pagó el operador
+    const mc = bloqueLiq('Maniobra completa por viaje');
+    PV.forEach(o => mc.appendChild(itemLiq(o.n + '. ' + o.fecha + ' · ' + o.folio + (o.destino ? ' → ' + o.destino : ''), 'Nosotros ' + dinero(o.manNuestra) + ' · Operador ' + dinero(o.manOperador), dinero(o.manNuestra + o.manOperador))));
+    filaLiq(mc, 'Nosotros ' + dinero(sumPV('manNuestra')) + ' + operador ' + dinero(sumPV('manOperador')), dinero(sumPV('manNuestra') + sumPV('manOperador')), 'neto'); box.appendChild(mc);
+  }
   const o = bloqueLiq('4. Otros gastos · pagados en efectivo (' + L.otros.length + ')');
   listaLiq(o, L.otros, conCorregir('gasto', x => itemLiq(x.n + '. ' + x.concepto, x.fecha + ' · ' + x.tipo, dinero(x.monto))), t.otros, 'Total'); box.appendChild(o);
   const sc = bloqueLiq('5. Gastos sin comprobante (' + (L.sinComp || []).length + ')');
@@ -1163,6 +1198,20 @@ function pintarLiq(L, generada) {
       .forEach(x => filaLiq(z, '(−) ' + x[0], '−' + dinero(x[1]), 'sub'));
     totLiq(z, 'Utilidad del camión en este corte · ' + (Math.round(I.pct * 1000) / 10) + '%', dinero(I.utilidad), I.utilidad < 0);
     box.appendChild(z);
+    if (CV && PV.length) {   // costos de cada viaje y de dónde sale cada número (solo administración)
+      const cv = bloqueLiq('Costos por viaje (maniobras, casetas y diésel)', 'interno');
+      PV.forEach(o => cv.appendChild(itemLiq(o.n + '. ' + o.fecha + ' · ' + o.folio + (o.destino ? ' → ' + o.destino : ''),
+        'Maniobras ' + dinero(o.manNuestra + o.manOperador) + ' · TAG ' + dinero(o.tag) + ' · casetas ' + dinero(o.casetasEf) + ' · diésel ' + dinero(o.diesel) + (o.litros ? ' (' + num2(o.litros) + ' L)' : ''), dinero(o.total))));
+      filaLiq(cv, 'Total de los viajes', dinero(sumPV('total')), 'neto');
+      const nota = document.createElement('div'); nota.className = 'liq-vacio'; nota.textContent = 'TAG, casetas y diésel se asignan al viaje que iba en esa fecha. Montos con IVA.'; cv.appendChild(nota);
+      box.appendChild(cv);
+      const det = (tit, filas, render, total) => { const b = bloqueLiq(tit, 'interno'); listaLiq(b, filas, render, total, 'Total'); box.appendChild(b); };
+      const tt = (x, k) => x.reduce((s, y) => s + (y[k] || 0), 0);
+      det('Maniobras pagadas por nosotros (' + CV.manEmpresa.length + ')', CV.manEmpresa, x => itemLiq(x.concepto, x.fecha + ' · viaje ' + (x.viajeAsig || '—') + (x.ref ? ' · ref. ' + x.ref : ''), dinero(x.monto)), tt(CV.manEmpresa, 'monto'));
+      det('Casetas TAG por día (' + CV.tagDias.length + ')', CV.tagDias, x => itemLiq(x.fecha + ' · viaje ' + (x.viajeAsig || '—'), x.cruces ? x.cruces + ' cruces' : '', dinero(x.monto)), tt(CV.tagDias, 'monto'));
+      if (CV.casetasEf.length) det('Casetas en efectivo (' + CV.casetasEf.length + ')', CV.casetasEf, x => itemLiq(x.concepto, x.fecha + ' · viaje ' + (x.viajeAsig || '—'), dinero(x.monto)), tt(CV.casetasEf, 'monto'));
+      det('Cargas de diésel (' + CV.cargas.length + ' · ' + num2(tt(CV.cargas, 'litros')) + ' L)', CV.cargas, x => itemLiq(x.fecha + ' · viaje ' + (x.viajeAsig || '—'), num2(x.litros) + ' L' + (x.lugar ? ' · ' + x.lugar : ''), dinero(x.monto)), tt(CV.cargas, 'monto'));
+    }
   }
 }
 function pintarHistorial(lista) {
