@@ -136,7 +136,7 @@
   .liq-viaje .tipo{flex:none;font-size:11.5px;padding:2px 8px;border-radius:10px;background:#E6F0EE;color:#3B6B62} .liq-viaje .tipo.rep{background:#FDEBD3;color:#9A6418}
   .seccion-liq{font-size:12px;color:var(--gris);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 2px}
 </style>
-<script>(function(){var V='20261203204259';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){location.replace(location.pathname+'?v='+v)}}).catch(function(){})})();</script>
+<script>(function(){var V='20261203205029';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){location.replace(location.pathname+'?v='+v)}}).catch(function(){})})();</script>
 </head>
 <body>
 <header><div><h1 id="h-nombre">REGISTRO</h1><small id="h-sub">Inicia sesión</small></div><div><button class="mini hidden" id="b-cambiar">TML / Personal</button> <button class="mini hidden" id="b-miclave">Contraseñas</button> <button class="mini hidden" id="b-salir">Salir</button></div></header>
@@ -213,14 +213,15 @@
     </div>
     <div class="hidden" id="p-tarj">
       <div class="card"><h3>Tarjetas y deudas</h3><div id="p-lista"></div></div>
-      <div class="card"><h3>Lo que hay que pagar (estado de cuenta)</h3><div class="nota">Lo que te pide el banco este mes. Al guardarlo puedes ponerte un recordatorio en tu calendario.</div>
+      <div class="card"><h3>Pago del mes tarjeta</h3><div class="nota">Lo que te pide el banco este mes. Al guardarlo puedes ponerte un recordatorio en tu calendario.</div>
         <div class="fila2"><div><label for="p-mt">Tarjeta</label><select id="p-mt"></select></div><div><label for="p-mm">Mes que se paga</label><select id="p-mm"></select></div></div>
         <div class="fila2"><div><label for="p-mapagar">Monto a pagar</label><input type="number" step="0.01" inputmode="decimal" id="p-mapagar"></div><div><label for="p-mmin">Pago mínimo</label><input type="number" step="0.01" inputmode="decimal" id="p-mmin"></div></div>
         <label for="p-mlim">Fecha límite de pago</label><input type="date" id="p-mlim">
         <label class="check"><input type="checkbox" id="p-mcal" checked> Al guardar, abrir el recordatorio en Google Calendar</label>
         <label for="p-gcuenta">Cuenta de Google para los recordatorios (opcional)</label><input type="email" id="p-gcuenta" placeholder="tucorreo@gmail.com" autocomplete="email">
         <div class="nota">Se abre Google Calendar con el evento listo; revisa arriba a la derecha que esté tu cuenta personal y dale Guardar. No usa la cuenta de TML ni llega a sus dispositivos. El correo solo se guarda en este navegador.</div>
-        <button class="prim" id="b-pmes" type="button">Guardar lo que hay que pagar</button><div class="error" id="e-pmes"></div></div>
+        <button class="prim" id="b-pmes" type="button">Guardar pago del mes</button><div class="error" id="e-pmes"></div>
+        <a class="hidden" id="p-mcal-link" target="_blank" rel="noopener" style="display:block;margin-top:10px;padding:12px;border-radius:10px;background:var(--acento-c);text-align:center;font-weight:600;color:var(--acento);text-decoration:none">📅 Agregar recordatorio a Google Calendar</a></div>
       <div class="card"><h3>Pago que se hizo</h3><div class="nota">Lo que ya pagaste: baja la deuda de la tarjeta. Si haces varios pagos en el mes, regístralos uno por uno y se suman.</div>
         <div class="fila2"><div><label for="p-pt">Tarjeta</label><select id="p-pt"></select></div><div><label for="p-pm">Mes que se paga</label><select id="p-pm"></select></div></div>
         <div class="fila2"><div><label for="p-mpag">Monto pagado</label><input type="number" step="0.01" inputmode="decimal" id="p-mpag"></div><div><label for="p-mfp">Fecha en que se pagó</label><input type="date" id="p-mfp"></div></div>
@@ -868,17 +869,21 @@ $('b-pgasto').onclick = () => enviarPer('b-pgasto', 'e-pgasto', 'guardarGastoPer
 const CUENTA_CAL = 'tml_cuenta_calendario';
 try { const c = localStorage.getItem(CUENTA_CAL); if (c) $('p-gcuenta').value = c; } catch (e) { }
 $('p-gcuenta').addEventListener('change', () => { try { localStorage.setItem(CUENTA_CAL, $('p-gcuenta').value.trim()); } catch (e) { } });
-function abrirRecordatorio(tarjeta, mes, aPagar, minimo, limiteISO) {
+function abrirRecordatorio(tarjeta, mes, aPagar, minimo, limiteISO) { window.open(urlRecordatorio(tarjeta, mes, aPagar, minimo, limiteISO), '_blank', 'noopener'); }
+function urlRecordatorio(tarjeta, mes, aPagar, minimo, limiteISO) {
   const d = String(limiteISO).replace(/-/g, ''), sig = new Date(limiteISO + 'T12:00:00'); sig.setDate(sig.getDate() + 1);
   const d2 = sig.getFullYear() + String(sig.getMonth() + 1).padStart(2, '0') + String(sig.getDate()).padStart(2, '0');
   const q = new URLSearchParams({ action: 'TEMPLATE', text: 'Pagar tarjeta ' + tarjeta + ' (' + mes + ')', dates: d + '/' + d2,
     details: 'Monto a pagar: ' + dinero(aPagar || 0) + (minimo ? '\nPago mínimo: ' + dinero(minimo) : '') + '\nFecha límite: ' + limiteISO.split('-').reverse().join('/') });
   const cuenta = $('p-gcuenta').value.trim(); if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cuenta)) q.set('authuser', cuenta);
-  window.open('https://calendar.google.com/calendar/render?' + q.toString(), '_blank', 'noopener');
+  return 'https://calendar.google.com/calendar/render?' + q.toString();
 }
 $('b-pmes').onclick = () => { const datos = {tarjeta: $('p-mt').value, mes: $('p-mm').value, aPagar: $('p-mapagar').value, minimo: $('p-mmin').value, limite: $('p-mlim').value};
-  const cal = $('p-mcal').checked && datos.limite ? [datos.tarjeta, datos.mes, Number(datos.aPagar) || 0, Number(datos.minimo) || 0, datos.limite] : null;
-  if (cal) abrirRecordatorio.apply(null, cal);   // se abre antes de la respuesta para que el navegador no la bloquee
+  const lk = $('p-mcal-link'); lk.classList.add('hidden');
+  if ($('p-mcal').checked && !datos.limite) { $('e-pmes').textContent = 'Pon la fecha límite para poder crear el recordatorio.'; return; }
+  const cal = $('p-mcal').checked ? [datos.tarjeta, datos.mes, Number(datos.aPagar) || 0, Number(datos.minimo) || 0, datos.limite] : null;
+  if (cal) { lk.href = urlRecordatorio.apply(null, cal); lk.textContent = '📅 Agregar recordatorio de ' + datos.tarjeta + ' a Google Calendar'; lk.classList.remove('hidden');
+    abrirRecordatorio.apply(null, cal); }   // se intenta abrir solo; si el navegador lo bloquea, queda el botón
   enviarPer('b-pmes', 'e-pmes', 'pagoMesTarjeta', datos, () => ['p-mapagar', 'p-mmin', 'p-mlim'].forEach(i => $(i).value = '')); };
 $('b-ppago').onclick = () => enviarPer('b-ppago', 'e-ppago', 'pagoMesTarjeta', {tarjeta: $('p-pt').value, mes: $('p-pm').value, abono: $('p-mpag').value, fechaPago: $('p-mfp').value}, () => $('p-mpag').value = '');
 $('b-pmov').onclick = () => enviarPer('b-pmov', 'e-pmov', 'movimientoDeuda', {nombre: $('p-tnombre').value, mov: $('p-tmov').value, fecha: $('p-tfecha').value, monto: $('p-tmonto').value, concepto: $('p-tconcepto').value}, () => ['p-tmonto', 'p-tconcepto'].forEach(i => $(i).value = ''));
